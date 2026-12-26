@@ -1,0 +1,37 @@
+[workspace]
+resolver = "3"
+members = [
+    "tools-server",
+    "graph-customer",
+    "graph-deposit"
+]
+
+[workspace.dependencies]
+
+# Server
+axum = { version = "0.8.9" }
+axum-tracing-opentelemetry = { version = "0.42.1" }
+tracing = "0.1.45"
+tracing-subscriber = { version = "0.3.24", features = ["env-filter", "fmt"] }
+tracing-loki = { version = "0.2.7" }
+opentelemetry = { version = "0.33.1", features = ["metrics"] }
+opentelemetry_sdk = { version = "0.33.1", features = ["metrics", "rt-tokio", "trace"] }
+opentelemetry-otlp = { version = "0.33.1" }
+tracing-opentelemetry = { version = "0.34.0" }
+opentelemetry-prometheus = "0.33.1"
+prometheus = "0.14.0"
+sysinfo = { version = "0.40.5", default-features = false, features = ["system"] }
+config = "0.15.27"
+tower = "0.5.3"
+
+# GraphQL
+async-graphql = { version = "7.0.19", default-features = false, features = ["graphiql", "playground", "log"] }
+async-graphql-axum = { version = "7.0.19", default-features = false }
+sea-orm = { version = "2.0.4", default-features = false, features = ["entity-registry", "macros", "runtime-tokio-rustls", "schema-sync", "seaography", "sqlx-postgres"] }
+seaography = { version = "2.0.0-rc.9" }
+
+# Tools
+tokio = { version = "1.55.0", features = ["full"] }
+serde = { version = "1.0.230" }
+serde_json = { version = "1.0.157" }
+serde_derive = { version = "1.0.230" }

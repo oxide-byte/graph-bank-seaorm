@@ -1,0 +1,4 @@
+debug = false
+
+[database]
+url = "postgres://graph_customer:graph_customer@localhost:5432/graph_customer"

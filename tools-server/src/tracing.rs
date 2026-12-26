@@ -1,0 +1,73 @@
+use std::borrow::Cow;
+use std::process;
+use tracing::Event;
+use tracing_loki::url::Url;
+use tracing_subscriber::fmt::{
+    format::{DefaultFields, FormatEvent, FormatFields, Writer},
+    FmtContext,
+};
+use tracing_subscriber::{fmt, prelude::*, registry::LookupSpan, EnvFilter};
+
+struct AppIdWrapper<F> {
+    inner: F,
+    app: Cow<'static, str>,
+}
+
+impl<F> AppIdWrapper<F> {
+    fn new(inner: F, app: impl Into<Cow<'static, str>>) -> Self {
+        Self { inner, app: app.into() }
+    }
+}
+
+impl<S, N, F> FormatEvent<S, N> for AppIdWrapper<F>
+where
+    S: tracing::Subscriber + for<'a> LookupSpan<'a>,
+    N: for<'writer> FormatFields<'writer> + 'static,
+    F: FormatEvent<S, N>,
+{
+    fn format_event(
+        &self,
+        ctx: &FmtContext<'_, S, N>,
+        mut writer: Writer<'_>,
+        event: &Event<'_>,
+    ) -> std::fmt::Result {
+        write!(writer, "application={} ", self.app)?;
+        self.inner.format_event(ctx, writer, event)
+    }
+}
+
+pub fn init_tracing_logging(loki_server: &str, service_name: &str) {
+    let env_filter = EnvFilter::try_from_default_env()
+        .or_else(|_| EnvFilter::try_new("info"))
+        .unwrap();
+
+    let default_format = fmt::format().compact();
+    let app_format = AppIdWrapper::new(default_format, service_name.to_string());
+
+    let (loki_layer, task) = tracing_loki::builder()
+        .label("service", service_name).unwrap()
+        .extra_field("pid", format!("{}", process::id())).unwrap()
+        .build_url(Url::parse(loki_server).unwrap())
+        .unwrap();
+
+    let fmt_layer = fmt::layer()
+        .fmt_fields(DefaultFields::new())
+        .event_format(app_format);
+
+    let otel_layer = {
+        if let Some(tracer) = crate::tempo_tracing::get_sdk_tracer() {
+            Some(tracing_opentelemetry::layer().with_tracer(tracer))
+        } else {
+            None
+        }
+    };
+
+    tracing_subscriber::registry()
+        .with(env_filter)
+        .with(loki_layer)
+        .with(fmt_layer)
+        .with(otel_layer)
+        .init();
+
+    tokio::spawn(task);
+}

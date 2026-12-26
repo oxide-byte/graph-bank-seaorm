@@ -1,0 +1,168 @@
+services:
+  postgres-customer:
+    image: postgres:17-alpine
+    container_name: graph-customer-db
+    ports:
+      - "127.0.0.1:15432:5432"
+    environment:
+      POSTGRES_DB: graph_customer
+      POSTGRES_USER: graph_customer
+      POSTGRES_PASSWORD: graph_customer
+    volumes:
+      - customer_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U graph_customer -d graph_customer"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - monitoring
+
+  postgres-deposit:
+    image: postgres:17-alpine
+    container_name: graph-deposit-db
+    ports:
+      - "127.0.0.1:15433:5432"
+    environment:
+      POSTGRES_DB: graph_deposit
+      POSTGRES_USER: graph_deposit
+      POSTGRES_PASSWORD: graph_deposit
+    volumes:
+      - deposit_postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U graph_deposit -d graph_deposit"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - monitoring
+
+  graph-customer:
+    build:
+      dockerfile: Dockerfile-Customer
+    container_name: graph-customer
+    ports:
+      - "8080:8080"
+    environment:
+      - RUST_OBSERVABILITY_VMS=1
+      - RUST_LOG=info
+      - RUN_MODE=docker
+      - DATABASE_URL=postgres://graph_customer:graph_customer@postgres-customer:5432/graph_customer
+    depends_on:
+      postgres-customer:
+        condition: service_healthy
+      tempo:
+        condition: service_started
+      loki:
+        condition: service_started
+    networks:
+      - monitoring
+
+  graph-deposit:
+    build:
+      dockerfile: Dockerfile-Deposit
+    container_name: graph-deposit
+    ports:
+      - "8081:8081"
+    environment:
+      - RUST_OBSERVABILITY_VMS=1
+      - RUST_LOG=info
+      - RUN_MODE=docker
+      - DATABASE_URL=postgres://graph_deposit:graph_deposit@postgres-deposit:5432/graph_deposit
+    depends_on:
+      postgres-deposit:
+        condition: service_healthy
+      tempo:
+        condition: service_started
+      loki:
+        condition: service_started
+    networks:
+      - monitoring
+
+  loki:
+    image: grafana/loki:2.9.7
+    container_name: loki
+    command: [ "-config.file=/etc/loki/config/loki-config.yml" ]
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./docker-adds/loki/loki-config.yml:/etc/loki/config/loki-config.yml:ro
+      - loki_data:/loki
+    networks:
+      - monitoring
+
+  promtail:
+    image: grafana/promtail:2.9.15
+    container_name: promtail
+    command: [ "-config.file=/etc/promtail/config/promtail-config.yml" ]
+    volumes:
+      - ./docker-adds/loki/promtail-config.yml:/etc/promtail/config/promtail-config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+    depends_on:
+      - loki
+    networks:
+      - monitoring
+
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./docker-adds/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+    command:
+      - '--config.file=/etc/prometheus/prometheus.yml'
+      - '--log.level=debug'
+    depends_on:
+      - graph-customer
+      - promtail
+      - loki
+    networks:
+      - monitoring
+
+  grafana:
+    image: grafana/grafana:12.0
+    container_name: grafana
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./docker-adds/grafana/provisioning:/etc/grafana/provisioning
+      - ./docker-adds/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    environment:
+      # Use a more secure password in production
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    depends_on:
+      - prometheus
+      - loki
+    networks:
+      - monitoring
+
+  tempo:
+    image: grafana/tempo:latest
+    container_name: tempo
+    restart: unless-stopped
+    ports:
+      - '3200:3200' # Tempo HTTP port
+      - '4317:4317' # OpenTelemetry gRPC receiver
+      - '4318:4318' # OpenTelemetry HTTP receiver
+      - '14268:14268' # Jaeger HTTP receiver
+    command: -config.file=/etc/tempo.yaml
+    volumes:
+      - ./docker-adds/tempo/tempo-config.yaml:/etc/tempo.yaml # Mount Tempo configuration
+    networks:
+      - monitoring
+
+volumes:
+  customer_postgres_data: { }
+  deposit_postgres_data: { }
+  prometheus_data: { }
+  grafana_data: { }
+  loki_data: { }
+  tempo-data: { }
+
+networks:
+  monitoring:
+    driver: bridge

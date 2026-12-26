@@ -1,0 +1,4 @@
+debug = false
+
+[database]
+url = "postgres://graph_deposit:graph_deposit@localhost:5432/graph_deposit"

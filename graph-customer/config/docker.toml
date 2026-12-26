@@ -1,0 +1,8 @@
+[loki]
+url = "http://loki:3100"
+
+[tempo]
+url = "http://tempo:4318/v1/traces"
+
+[database]
+url = "postgres://graph_customer:graph_customer@postgres-customer:5432/graph_customer"

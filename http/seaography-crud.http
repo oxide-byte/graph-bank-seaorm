@@ -1,0 +1,23 @@
+### Query generated customer records
+POST http://127.0.0.1:8080/seaography
+Content-Type: application/json
+
+{"query":"{ customer(pagination: { page: { limit: 10, page: 0 } }) { nodes { id name } } }"}
+
+### Create a customer
+POST http://127.0.0.1:8080/seaography
+Content-Type: application/json
+
+{"query":"mutation { customerCreateOne(data: { id: \"CUSTOMER_3\", name: \"Customer Name 3\" }) { id name } }"}
+
+### Query generated deposit records
+POST http://127.0.0.1:8081/seaography
+Content-Type: application/json
+
+{"query":"{ deposit(pagination: { page: { limit: 10, page: 0 } }) { nodes { id name customerId } } }"}
+
+### Create a deposit associated with a customer
+POST http://127.0.0.1:8081/seaography
+Content-Type: application/json
+
+{"query":"mutation { depositCreateOne(data: { id: \"DEPOSIT_2\", name: \"Savings\", customerId: \"CUSTOMER_2\" }) { id name customerId } }"}

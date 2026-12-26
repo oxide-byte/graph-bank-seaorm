@@ -1,0 +1,24 @@
+[package]
+name = "graph-deposit"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+
+[dependencies]
+axum = { workspace = true }
+axum-tracing-opentelemetry = { workspace = true }
+async-graphql = { workspace = true, default-features = false, features = ["graphiql", "playground"] }
+async-graphql-axum = { workspace = true, default-features = false }
+config = { workspace = true }
+sea-orm = { workspace = true }
+seaography = { workspace = true }
+
+opentelemetry = { workspace = true }
+tracing = { workspace = true }
+tracing-loki  = { workspace = true }
+
+tokio = { workspace = true }
+
+serde = { workspace = true }
+serde_derive = { workspace = true }
+tools-server = { path = "../tools-server" }
